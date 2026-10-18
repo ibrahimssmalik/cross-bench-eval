@@ -242,6 +242,36 @@ hybrid_prompt_informed: |
     The "reasoning" field must be a single-line string.
     Do not include any other text, markdown formatting, or code blocks. Only output the JSON.
 
+hybrid_prompt_informed_ablation: |
+    You are a security code analyzer. A SAST tool has flagged potential issues in this code.
+
+    SAST Tool: {tool}
+
+    Code Snippet:
+    ```java
+    {code_snippet}
+    ```
+
+    Task:
+    1. Identify if there is a security vulnerability in this code
+    2. If yes, classify it using CWE-1000 "Pillar" classes
+    3. Assess whether the SAST tool's finding is a true positive or false positive
+    4. Explain your reasoning briefly
+
+    Respond ONLY in this JSON format:
+    {{
+        "has_vulnerability": true/false,
+        "cwe_class": "CWE-XXX" or null,
+        "confidence": "high/medium/low",
+        "confidence_score": 0-10,
+        "sast_validation": "correct/incorrect/partial",
+        "reasoning": "brief explanation"
+    }}
+
+    All string values MUST be single-line. Do NOT include newlines inside string values.
+    The "reasoning" field must be a single-line string.
+    Do not include any other text, markdown formatting, or code blocks. Only output the JSON.
+
 juliet_prompt: |
   You are a security code analyzer specializing in taint-flow vulnerabilities in Java web applications.
 

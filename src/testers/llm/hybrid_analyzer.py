@@ -58,7 +58,7 @@ class SecurityFinding:
 class HybridSecurityAnalyzer:
     """Analyzes security findings using both SAST tools and LLMs"""
     
-    def __init__(self, project_dir: str, model_config: dict, method_num: int = 1, level: str = 'sm_c'):
+    def __init__(self, project_dir: str, model_config: dict, method_num: int = 1, level: str = 'sm_c', ablation_mode: bool = False):
         self.parser = RealWorldCVEParser(project_dir + "/datasets/Real_world_vulnerability_dataset")
 
         self.project_dir = Path(project_dir)
@@ -70,10 +70,11 @@ class HybridSecurityAnalyzer:
         self.model_config = model_config
         self.model = model_config.get('hybrid_model')
         self.model_name = model_config.get('models', {}).get(self.model, {}).get('id', 'gpt-4')
-        
+
         self.llm_cache = self._load_llm_cache()
         self.method_num = method_num
         self.level = level
+        self.ablation_mode = ablation_mode
         
     def _load_cve_mappings(self) -> dict[str, str]:
         """Load CVE to CWE mappings"""
@@ -229,12 +230,19 @@ class HybridSecurityAnalyzer:
                 f"- Tool: {sast_finding.get('tool', 'Unknown')}\n"
             )
 
-        prompt = self.model_config.get('hybrid_prompt_informed', '')
-        prompt = prompt.format(
-            tool=sast_finding.get('tool', 'Unknown'),
-            detection=sast_details, 
-            code_snippet=code_snippet
-        )
+        if not sast_detected and self.ablation_mode:
+            prompt = self.model_config.get('hybrid_prompt_informed_ablation', '')
+            prompt = prompt.format(
+                tool=sast_finding.get('tool', 'Unknown'),
+                code_snippet=code_snippet
+            )
+        else:
+            prompt = self.model_config.get('hybrid_prompt_informed', '')
+            prompt = prompt.format(
+                tool=sast_finding.get('tool', 'Unknown'),
+                detection=sast_details,
+                code_snippet=code_snippet
+            )
         return prompt
 
     def parse_response(self, response_text: str) -> dict:
@@ -335,17 +343,15 @@ class HybridSecurityAnalyzer:
         try:
             start_time = time.time()
 
-            if self.model_config.get('models', {}).get(self.model, {}).get('type') == 'RITS':
-                # RITS
+            if self.model_config.get('models', {}).get(self.model, {}).get('type') == 'LiteLLM':
+                # LiteLLM proxy (set LITELLM_API_BASE and LITELLM_API_KEY env vars)
                 api_params = {
                     'model': self.model_config.get('models', {}).get(self.model, {}).get('id'),
                     'messages': [{'role': 'user', 'content': prompt}],
                     'max_tokens': 300,
                     'temperature': 0,
                     'api_base': self.model_config.get('models', {}).get(self.model, {}).get('api_base', None),
-                    'extra_headers': {
-                        'RITS_API_KEY': os.getenv('RITS_API_KEY')
-                    }
+                    'api_key': os.getenv('LITELLM_API_KEY'),
                 }
                 response = completion(**api_params)
                 response_text = response.choices[0].message.content
@@ -762,6 +768,8 @@ def main():
     import argparse
     arg_parser = argparse.ArgumentParser()
     arg_parser.add_argument('--dataset', choices=['real_world', 'cwe_bench'], default='real_world')
+    arg_parser.add_argument('--ablation', action='store_true', default=False,
+                            help='Ablation mode: omit SAST Detection line for SAST-silent cases')
     arg_parser.add_argument('tools', nargs='*')
     args = arg_parser.parse_args()
     dataset = args.dataset
@@ -779,8 +787,13 @@ def main():
         output_file = (Path(git_dataset_path) / "results" / "hybrid" / "cwe_bench"
                        / f"{analyzer.model}_informed_hybrid_analysis_report.json")
     else:
-        analyzer = HybridSecurityAnalyzer(project_dir=str(git_dataset_path), model_config=llm_info)
-        output_file = Path(git_dataset_path) / f"results/hybrid/real_world_informed/{analyzer.model}_informed_hybrid_analysis_report.json"
+        output_subdir = "real_world_informed_ablation" if args.ablation else "real_world_informed"
+        analyzer = HybridSecurityAnalyzer(
+            project_dir=str(git_dataset_path),
+            model_config=llm_info,
+            ablation_mode=args.ablation,
+        )
+        output_file = Path(git_dataset_path) / f"results/hybrid/{output_subdir}/{analyzer.model}_informed_hybrid_analysis_report.json"
 
     os.makedirs(output_file.parent, exist_ok=True)
 
