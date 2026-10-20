@@ -33,8 +33,10 @@ Each SAST tool must be installed separately. See the tool-specific tester in `sr
 All raw results are in `results/`. The quickest path to reproducing the paper's tables and tests is:
 
 ```bash
-jupyter notebook notebooks/stat_tests.ipynb       # McNemar's tests, Wilson CIs
-jupyter notebook notebooks/results_analysis.ipynb  # main analysis
+jupyter notebook notebooks/results_analysis.ipynb      # main analysis (RQ1–RQ2, context results)
+jupyter notebook notebooks/rq3_ablation_analysis.ipynb # RQ3 hybrid ablation
+jupyter notebook notebooks/stat_tests.ipynb            # McNemar's tests, Wilson CIs
+jupyter notebook notebooks/patch_verification.ipynb    # patch heuristic verification
 ```
 
 To re-run scans from scratch, first rebuild the dataset (requires ~8 GB, Maven/Gradle):
@@ -71,7 +73,8 @@ results/
 │   ├── interprocedural/     # caller-context experiment (Claude, CWE-Bench)
 │   └── prompt_study/        # 6 strategies × 3 context levels × 5 models
 └── hybrid/
-    └── real_world_informed/ # informed SAST+LLM hybrid (RQ3, 5 models)
+    ├── real_world_informed/          # informed SAST+LLM hybrid (RQ3, 5 models)
+    └── real_world_informed_ablation/ # ablation: hybrid prompt without "not detected" status
 ```
 
 ---
